@@ -158,11 +158,15 @@ export class Doc {
     return { after: index === 0 ? null : this.items.visibleAt(index - 1).id };
   }
 
-  /** Resolves a relative position to the current visible index. */
-  resolvePosition(position: RelativePosition): number {
+  /**
+   * Resolves a relative position to the current visible index, or null when
+   * the anchor element has not been received yet (e.g. presence arrived
+   * before the edit it refers to).
+   */
+  resolvePosition(position: RelativePosition): number | null {
     if (position.after === null) return 0;
     const item = this.itemsById.get(idKey(position.after));
-    if (!item) return 0;
+    if (!item) return null;
     return this.items.visibleIndexOf(item) + (item.deleted ? 0 : 1);
   }
 

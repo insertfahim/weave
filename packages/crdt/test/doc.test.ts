@@ -222,10 +222,10 @@ describe('Doc relative positions', () => {
     expect(a.resolvePosition(cursor)).toBe(4);
   });
 
-  it('resolves start-of-document and unknown anchors to 0', () => {
+  it('resolves start-of-document to 0 and unknown anchors to null', () => {
     const doc = new Doc({ clientId: 'a' });
     doc.insert(0, 'abc');
     expect(doc.resolvePosition(doc.relativePosition(0))).toBe(0);
-    expect(doc.resolvePosition({ after: { client: 'zz', seq: 1 } })).toBe(0);
+    expect(doc.resolvePosition({ after: { client: 'zz', seq: 1 } })).toBeNull();
   });
 });
