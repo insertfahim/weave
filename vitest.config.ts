@@ -9,6 +9,7 @@ export default defineConfig({
     // Tests run against TypeScript sources so no build step is needed first.
     alias: {
       '@weave/crdt': src('crdt'),
+      '@weave/protocol': src('protocol'),
     },
   },
   test: {

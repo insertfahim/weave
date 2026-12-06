@@ -9,7 +9,8 @@
     "moduleResolution": "Bundler",
     "types": ["node"],
     "paths": {
-      "@weave/crdt": ["./packages/crdt/src/index.ts"]
+      "@weave/crdt": ["./packages/crdt/src/index.ts"],
+      "@weave/protocol": ["./packages/protocol/src/index.ts"]
     }
   },
   "include": ["packages/*/test/**/*.ts", "packages/*/bench/**/*.ts", "vitest.config.ts"]

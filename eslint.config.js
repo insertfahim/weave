@@ -19,4 +19,8 @@ export default tseslint.config(
       'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
     },
   },
+  {
+    files: ['**/bench/**', '**/scripts/**'],
+    rules: { 'no-console': 'off' },
+  },
 );
