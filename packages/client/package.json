@@ -1,0 +1,25 @@
+{
+  "name": "@weave/client",
+  "version": "0.1.0",
+  "description": "Browser/Node sync client binding a weave Doc to the sync server",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@weave/crdt": "0.1.0",
+    "@weave/protocol": "0.1.0"
+  }
+}

@@ -10,6 +10,8 @@ export default defineConfig({
     alias: {
       '@weave/crdt': src('crdt'),
       '@weave/protocol': src('protocol'),
+      '@weave/client': src('client'),
+      '@weave/server': src('server'),
     },
   },
   test: {
