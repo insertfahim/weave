@@ -82,7 +82,12 @@ const tasks: readonly Task[] = [
   },
 ];
 
-const bench = new Bench({ time: 2_000, warmup: true });
+// Each task runs for at least BENCH_TIME ms and BENCH_ITERATIONS iterations.
+const bench = new Bench({
+  time: Number(process.env.BENCH_TIME ?? 2_000),
+  iterations: Number(process.env.BENCH_ITERATIONS ?? 20),
+  warmupIterations: 5,
+});
 for (const task of tasks) {
   bench.add(task.name, task.fn, task.beforeEach ? { beforeEach: task.beforeEach } : {});
 }
