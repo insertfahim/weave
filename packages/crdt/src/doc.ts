@@ -2,6 +2,7 @@ import { CausalBuffer } from './causal-buffer.js';
 import { appendChange } from './changes.js';
 import { CrdtError } from './errors.js';
 import { comparePriority, idKey, randomClientId } from './id.js';
+import { ItemList, type Item } from './item-list.js';
 import { decodeUpdate, encodeOps, type DecodeOptions } from './update.js';
 import type {
   ChangeOrigin,
@@ -16,19 +17,6 @@ import type {
   StateVector,
   TextChange,
 } from './types.js';
-
-/**
- * One element of the sequence. Items are kept in document order including
- * tombstones. `deleted` is the only field that ever changes after creation;
- * mutating it in place (rather than copying arrays) keeps edits cheap.
- */
-interface Item {
-  readonly id: Id;
-  readonly lamport: number;
-  readonly origin: Id | null;
-  readonly content: string;
-  deleted: boolean;
-}
 
 export type DocListener = (event: DocEvent) => void;
 
@@ -50,13 +38,12 @@ type ApplyResult = { readonly status: 'applied' | 'duplicate' } | { readonly mis
  */
 export class Doc {
   readonly clientId: ClientId;
-  private readonly items: Item[] = [];
+  private readonly items = new ItemList();
   private readonly itemsById = new Map<string, Item>();
   private readonly log = new Map<ClientId, Op[]>();
   private readonly buffer = new CausalBuffer();
   private readonly listeners = new Set<DocListener>();
   private lamport = 0;
-  private visibleLength = 0;
 
   constructor(options: DocOptions = {}) {
     this.clientId = options.clientId ?? randomClientId();
@@ -69,20 +56,20 @@ export class Doc {
   }
 
   get length(): number {
-    return this.visibleLength;
+    return this.items.visibleLength;
   }
 
   toString(): string {
-    let out = '';
-    for (const item of this.items) if (!item.deleted) out += item.content;
-    return out;
+    const parts: string[] = [];
+    for (const item of this.items) if (!item.deleted) parts.push(item.content);
+    return parts.join('');
   }
 
   /** Inserts `text` so that it starts at visible `index`. Returns the generated ops. */
   insert(index: number, text: string): readonly Op[] {
-    this.assertIndex(index, this.visibleLength);
+    this.assertIndex(index, this.items.visibleLength);
     if (text.length === 0) return [];
-    let origin = index === 0 ? null : this.visibleItemAt(index - 1).id;
+    let origin = index === 0 ? null : this.items.visibleAt(index - 1).id;
     const ops: InsertOp[] = [];
     const changes: TextChange[] = [];
     for (let i = 0; i < text.length; i++) {
@@ -103,10 +90,10 @@ export class Doc {
 
   /** Deletes `length` visible characters starting at `index`. Returns the generated ops. */
   delete(index: number, length: number): readonly Op[] {
-    this.assertIndex(index, this.visibleLength);
-    this.assertIndex(index + length, this.visibleLength);
+    this.assertIndex(index, this.items.visibleLength);
+    this.assertIndex(index + length, this.items.visibleLength);
     if (length <= 0) return [];
-    const targets = this.visibleItemsInRange(index, length);
+    const targets = this.items.visibleRange(index, length);
     const ops: DeleteOp[] = [];
     const changes: TextChange[] = [];
     for (const target of targets) {
@@ -167,8 +154,8 @@ export class Doc {
 
   /** Captures `index` as a position that moves with concurrent edits. */
   relativePosition(index: number): RelativePosition {
-    this.assertIndex(index, this.visibleLength);
-    return { after: index === 0 ? null : this.visibleItemAt(index - 1).id };
+    this.assertIndex(index, this.items.visibleLength);
+    return { after: index === 0 ? null : this.items.visibleAt(index - 1).id };
   }
 
   /** Resolves a relative position to the current visible index. */
@@ -176,8 +163,7 @@ export class Doc {
     if (position.after === null) return 0;
     const item = this.itemsById.get(idKey(position.after));
     if (!item) return 0;
-    const at = this.items.indexOf(item);
-    return this.visibleCountBefore(at) + (item.deleted ? 0 : 1);
+    return this.items.visibleIndexOf(item) + (item.deleted ? 0 : 1);
   }
 
   observe(listener: DocListener): () => void {
@@ -189,8 +175,8 @@ export class Doc {
     let ops = 0;
     for (const clientOps of this.log.values()) ops += clientOps.length;
     return {
-      visible: this.visibleLength,
-      tombstones: this.items.length - this.visibleLength,
+      visible: this.items.visibleLength,
+      tombstones: this.items.size - this.items.visibleLength,
       pending: this.buffer.size,
       clients: this.log.size,
       ops,
@@ -261,27 +247,23 @@ export class Doc {
    * are larger still), so the first lower-priority element marks the spot.
    */
   private integrateInsert(op: InsertOp, changes: TextChange[]): void {
-    let position = op.origin === null ? 0 : this.positionOf(op.origin) + 1;
-    while (position < this.items.length) {
-      const current = this.items[position] as Item;
+    let cursor = op.origin === null ? this.items.start() : this.items.after(this.itemOf(op.origin));
+    for (let current = this.items.itemAt(cursor); current; current = this.items.itemAt(cursor)) {
       if (comparePriority(current, op) <= 0) break;
-      position++;
+      cursor = this.items.next(cursor);
     }
-    const deleted = op.content === '';
-    const item: Item = {
+    const item = this.items.insert(cursor, {
       id: op.id,
       lamport: op.lamport,
       origin: op.origin,
       content: op.content,
-      deleted,
-    };
-    this.items.splice(position, 0, item);
+      deleted: op.content === '',
+    });
     this.itemsById.set(idKey(op.id), item);
-    if (deleted) return;
-    this.visibleLength++;
+    if (item.deleted) return;
     appendChange(changes, {
       type: 'insert',
-      index: this.visibleCountBefore(position),
+      index: this.items.visibleIndexOf(item),
       text: op.content,
     });
   }
@@ -289,44 +271,15 @@ export class Doc {
   private integrateDelete(op: DeleteOp, changes: TextChange[]): void {
     const item = this.itemsById.get(idKey(op.target));
     if (!item || item.deleted) return;
-    const index = this.visibleCountBefore(this.items.indexOf(item));
-    item.deleted = true;
-    this.visibleLength--;
+    const index = this.items.visibleIndexOf(item);
+    this.items.markDeleted(item);
     appendChange(changes, { type: 'delete', index, length: 1 });
   }
 
-  private positionOf(id: Id): number {
+  private itemOf(id: Id): Item {
     const item = this.itemsById.get(idKey(id));
     if (!item) throw new CrdtError(`unknown element ${idKey(id)}`);
-    return this.items.indexOf(item);
-  }
-
-  private visibleCountBefore(position: number): number {
-    let count = 0;
-    for (let i = 0; i < position; i++) if (!(this.items[i] as Item).deleted) count++;
-    return count;
-  }
-
-  private visibleItemAt(index: number): Item {
-    let seen = 0;
-    for (const item of this.items) {
-      if (item.deleted) continue;
-      if (seen === index) return item;
-      seen++;
-    }
-    throw new CrdtError(`index ${index} out of range`);
-  }
-
-  private visibleItemsInRange(index: number, length: number): Item[] {
-    const result: Item[] = [];
-    let seen = 0;
-    for (const item of this.items) {
-      if (item.deleted) continue;
-      if (seen >= index + length) break;
-      if (seen >= index) result.push(item);
-      seen++;
-    }
-    return result;
+    return item;
   }
 
   private nextId(): Id {
