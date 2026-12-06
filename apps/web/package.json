@@ -1,0 +1,25 @@
+{
+  "name": "@weave/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@weave/client": "0.1.0",
+    "@weave/crdt": "0.1.0",
+    "@weave/protocol": "0.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "vite": "^8.4.1"
+  }
+}
