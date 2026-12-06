@@ -13,14 +13,17 @@
     "apps/*"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "build": "tsc -b && npm run build -w @weave/web",
+    "start": "STATIC_DIR=apps/web/dist node packages/server/dist/main.js",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/web",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint .",
+    "test:e2e": "npm run build && playwright test",
+    "bench": "npm run bench -w @weave/crdt",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test:e2e": "npm run build && playwright test"
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

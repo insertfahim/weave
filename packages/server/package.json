@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "dev": "node --watch dist/main.js",
     "start": "node dist/main.js"
   },
   "devDependencies": {
