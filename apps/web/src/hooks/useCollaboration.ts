@@ -8,6 +8,8 @@ export interface ActivityEntry {
   readonly at: Date;
   readonly kind: 'local' | 'remote' | 'network' | 'error';
   readonly message: string;
+  readonly inserts: number;
+  readonly deletes: number;
 }
 
 export interface Collaboration {
@@ -24,14 +26,42 @@ export interface Collaboration {
 const MAX_ACTIVITY = 40;
 let nextActivityId = 0;
 
-const describeRemote = (event: DocEvent): string => {
+const COALESCE_MS = 2_000;
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const describeMerge = (inserts: number, deletes: number): string =>
+  `Merged ${[inserts && plural(inserts, 'insert'), deletes && plural(deletes, 'delete')].filter(Boolean).join(' + ')}`;
+
+const countOps = (event: DocEvent): { inserts: number; deletes: number } => {
   const inserts = event.ops.filter((op) => op.kind === 'insert').length;
-  const deletes = event.ops.length - inserts;
-  const parts = [
-    inserts && `${inserts} insert${inserts === 1 ? '' : 's'}`,
-    deletes && `${deletes} delete${deletes === 1 ? '' : 's'}`,
-  ];
-  return `Merged ${parts.filter(Boolean).join(' + ')}`;
+  return { inserts, deletes: event.ops.length - inserts };
+};
+
+/** Folds a burst of remote events (live typing) into one activity entry. */
+const appendRemote = (
+  prev: readonly ActivityEntry[],
+  event: DocEvent,
+): readonly ActivityEntry[] => {
+  const { inserts, deletes } = countOps(event);
+  const last = prev[0];
+  const now = new Date();
+  if (last?.kind === 'remote' && now.getTime() - last.at.getTime() < COALESCE_MS) {
+    const merged = { inserts: last.inserts + inserts, deletes: last.deletes + deletes };
+    return [
+      { ...last, ...merged, at: now, message: describeMerge(merged.inserts, merged.deletes) },
+      ...prev.slice(1),
+    ];
+  }
+  const entry: ActivityEntry = {
+    id: nextActivityId++,
+    at: now,
+    kind: 'remote',
+    message: describeMerge(inserts, deletes),
+    inserts,
+    deletes,
+  };
+  return [entry, ...prev].slice(0, MAX_ACTIVITY);
 };
 
 /** Subscribes to a value that changes whenever the doc does. */
@@ -66,7 +96,10 @@ export const useCollaboration = (room: string, url: string, user: User): Collabo
     const next = new SyncClient({ url, room, doc, user: userRef.current });
     const log = (kind: ActivityEntry['kind'], message: string): void =>
       setActivity((prev) =>
-        [{ id: nextActivityId++, at: new Date(), kind, message }, ...prev].slice(0, MAX_ACTIVITY),
+        [
+          { id: nextActivityId++, at: new Date(), kind, message, inserts: 0, deletes: 0 },
+          ...prev,
+        ].slice(0, MAX_ACTIVITY),
       );
     const unsubscribers = [
       next.on('status', (value) => {
@@ -77,7 +110,7 @@ export const useCollaboration = (room: string, url: string, user: User): Collabo
       next.on('synced', () => log('network', 'Synced via state-vector handshake')),
       next.on('error', (error) => log('error', `${error.code}: ${error.message}`)),
       doc.observe((event) => {
-        if (event.origin === 'remote') log('remote', describeRemote(event));
+        if (event.origin === 'remote') setActivity((prev) => appendRemote(prev, event));
       }),
     ];
     setClient(next);

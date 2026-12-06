@@ -21,7 +21,12 @@ const STAT_LABELS: ReadonlyArray<[keyof DocStats, string, string]> = [
 ];
 
 const time = (date: Date): string =>
-  date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
 
 export function Inspector({
   clientId,
