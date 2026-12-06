@@ -1,0 +1,16 @@
+services:
+  weave:
+    build: .
+    image: weave:local
+    ports:
+      - '8787:8787'
+    environment:
+      LOG_LEVEL: info
+      SNAPSHOT_EVERY: '200'
+    volumes:
+      - weave-data:/data
+    stop_grace_period: 10s
+    restart: unless-stopped
+
+volumes:
+  weave-data:
