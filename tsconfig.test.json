@@ -15,5 +15,11 @@
       "@weave/server": ["./packages/server/src/index.ts"]
     }
   },
-  "include": ["packages/*/test/**/*.ts", "packages/*/bench/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "packages/*/test/**/*.ts",
+    "packages/*/bench/**/*.ts",
+    "vitest.config.ts",
+    "e2e/**/*.ts",
+    "playwright.config.ts"
+  ]
 }
