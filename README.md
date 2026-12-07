@@ -8,8 +8,12 @@ TypeScript: no Yjs, no Automerge, zero runtime dependencies in the core.**
 ![Node](https://img.shields.io/badge/Node-24-339933?logo=node.js&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-<!-- Demo: replace with a GIF or screenshot of two windows editing (e.g. docs/demo.gif) -->
-<p align="center"><em>Demo GIF / screenshot goes here</em></p>
+<p align="center">
+  <a href="https://weave-wh19.onrender.com/?room=demo"><strong>▶ Live demo</strong></a> — open it in two windows and type in both
+  <br><sub>Hosted on Render's free tier: the first load after idle can take ~50s to wake up.</sub>
+</p>
+
+<p align="center"><img src="docs/screenshot.jpg" alt="weave editor with live presence and the CRDT state inspector" width="900"></p>
 
 Open the same room in two windows, type in both, flip one **Offline**, keep typing, flip it
 back. Both copies converge to the same text with no server-side conflict resolution. A live
